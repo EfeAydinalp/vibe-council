@@ -14,6 +14,77 @@ and cost/token/loop guardrails.
 
 ---
 
+## 🤖 Using an AI coding agent?
+
+**Send your agent this file: [`AGENT_START_HERE.txt`](AGENT_START_HERE.txt)**
+
+It's a self-contained bootstrap brief for Claude Code, Codex, Cursor, ChatGPT, or any capable
+coding agent. Paste it, upload it, or just say *"read AGENT_START_HERE.txt and set this up
+for me."* The agent will inspect the repo, ask which AI access you already have, tell you
+whether it's actually usable here, show you exactly where the API key goes, verify it, and
+walk you through your first review.
+
+- **It will never ask you to paste your API key into the chat.** It only needs to know
+  *whether* a key is configured — `vibe doctor` answers that without printing the value.
+- **Heads up:** a ChatGPT or Claude *subscription* is **not** API access and cannot be used
+  here. See [`docs/PROVIDERS.md`](docs/PROVIDERS.md) for what works.
+
+First command, from the repo root:
+
+```bash
+python -m backend.cli doctor --offline
+```
+
+Already set up and just want the day-to-day reviewer workflow?
+→ [`docs/agent-quickstart.md`](docs/agent-quickstart.md)
+
+---
+
+## First run (humans)
+
+**What it is:** a terminal tool that sends your plan or diff to several LLMs, then gives you
+one consolidated review — plus a local decision memory.
+**What it is not:** not an autonomous agent, not a code editor, not a gate that decides for
+you, not a hosted service. It advises; **you** decide. No account, no subscription, no paid
+tier — you bring your own API key and pay the provider directly.
+
+**Requirements:** Python (see [`.python-version`](.python-version)), git, and **one** of:
+an [OpenRouter](https://openrouter.ai/) API key with credit *(recommended)*, or
+[Ollama](https://ollama.com) running locally with a model pulled *(free, local, lower
+quality)*.
+
+```powershell
+# 1. Install (Windows PowerShell; this is a uv project)
+git clone https://github.com/EfeAydinalp/vibe-council.git
+cd vibe-council
+uv sync
+
+# 2. Configure one provider
+Copy-Item .env.example .env
+#    then edit .env and set:  OPENROUTER_API_KEY=your_key_here
+
+# 3. Verify — spends nothing, never prints your key
+uv run python -m backend.cli doctor
+
+# 4. Your first review, on a committed example plan. Start cheap.
+uv run python -m backend.cli review --preset cheap --file examples/plans/feature-plan.md --usage
+```
+
+macOS / Linux: identical, with `cp .env.example .env` in step 2.
+
+**5. Find the output.** The review prints to **stdout**. The saved path is printed to
+**stderr** and lands under `.council/reviews/` in the project you ran from
+(`.council/` is gitignored — keep it that way). `... cli last` reprints the newest artifact.
+
+Then: `--preset balanced` for real work · `--usage` always, so cost is visible ·
+`premium` needs `--allow-premium` · full provider/key reference in
+[`docs/PROVIDERS.md`](docs/PROVIDERS.md) · stuck? → [Troubleshooting](AGENT_START_HERE.txt)
+(PART 9) covers every exit code and provider error.
+
+> Prefer the short `vibe review ...` form? [Install the global command](#install-the-global-vibe-command).
+
+---
+
 ## Why this exists
 
 A single model has blind spots. Before you commit to a plan or merge a diff, it
@@ -281,6 +352,16 @@ paths, usage, and guard messages go to **stderr**, so stdout stays clean for
 piping. The API key is never printed.
 
 ### Providers (OpenRouter / Ollama)
+
+> **Full reference: [`docs/PROVIDERS.md`](docs/PROVIDERS.md)** — the support matrix, every
+> environment variable, exactly where the key goes on each platform, and a
+> message-by-message `vibe doctor` troubleshooting table.
+>
+> Two things worth knowing up front: vibe-council supports **exactly two** providers
+> (`openrouter`, `ollama`) — there is no direct OpenAI/Anthropic/Gemini provider, and
+> `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` / `GEMINI_API_KEY` are **not read** (GPT, Claude, and
+> Gemini models are reached *through* OpenRouter). And a **ChatGPT or Claude subscription is
+> not API access** — it cannot be used here.
 
 The provider is selected with `VIBE_PROVIDER` (default `openrouter`). Run
 `vibe doctor` to check your setup.

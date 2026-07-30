@@ -1986,9 +1986,14 @@ def init_agent_report(project_root: Path, agents, role: Optional[str]):
     lines.append("Notes:")
     lines.append("  - `vibe` is the real CLI; `/council` is NOT a real command (a possible "
                  "FUTURE host-command idea only).")
-    lines.append("  - The project profile / preferences (PROFILE.md / PREFERENCES.md / "
-                 "AGENT-ROLES.md) are documentation/advice only — no command reads or "
-                 "enforces them.")
+    lines.append("  - PROFILE.md / AGENT-ROLES.md are documentation/advice only — no command "
+                 "parses them for behavior (only their presence is checked).")
+    lines.append("  - PREFERENCES.md IS read, by `review`/`diff` only: a validated block may "
+                 "TIGHTEN review — raise the preset floor toward more review, or advise "
+                 "`--usage` — and every effect is announced on stderr, never silent. It can "
+                 "never lower a preset, never select premium, and never grant authority; "
+                 "`--preset` / `--no-preferences` override it. Unsupported or invalid fields "
+                 "are ignored (fail-closed).")
     lines.append("  - Personalization may TIGHTEN guidance but can NEVER loosen a "
                  "safety / security / no-stage / trust rule.")
     lines.append("  - This is a report: it writes nothing. To persist a guide, run "
