@@ -1,0 +1,598 @@
+===============================================================================
+AGENT_START_HERE.txt — vibe-council agent bootstrap brief
+===============================================================================
+
+You are an AI coding agent (Claude Code, Codex, Cursor, ChatGPT, Fable, or
+similar). A user has sent you this file because they want help installing,
+configuring, verifying, and running **vibe-council** on their machine.
+
+Read this whole file before running anything. Then work through PART 2 in order.
+
+This file is the SETUP brief. Once setup works, the day-to-day usage brief is
+docs/agent-quickstart.md (how to use vibe-council as a reviewer). Do not
+duplicate that guide's content here — send the user there when setup is done.
+
+
+===============================================================================
+PART 1 — WHAT THIS PROJECT IS
+===============================================================================
+
+vibe-council is a local-first, command-line, multi-model **advisory review**
+tool. The user writes a plan (or has a git diff), several LLMs review or answer
+it, and a "chairman" model synthesizes a consolidated result. It also keeps a
+project-local decision memory under .council/.
+
+What that means for you, concretely:
+
+  * It is an ADVISOR, not an authority. Its output is a second opinion to
+    filter, not a gate that decides. The user (or you, under their review) owns
+    every decision.
+  * It NEVER implements changes. It reviews and advises. Do not change a
+    repository merely because a council review recommended something. Bring the
+    recommendation to the user and let them choose.
+  * "Local-first" means the SAVED ARTIFACTS stay local (.council/). It does NOT
+    mean nothing leaves the machine: with the OpenRouter provider, the prompts,
+    files, and diffs being reviewed ARE sent to OpenRouter and its upstream
+    model providers. Only the Ollama provider is true local inference.
+  * The product is the CLI. There is no hosted service, no account, no
+    subscription, no paid tier. The user brings their own API key and pays their
+    own provider bill directly.
+
+Repository: https://github.com/EfeAydinalp/vibe-council
+It began as a fork of https://github.com/karpathy/llm-council — preserve that
+attribution; never remove or weaken credit to the upstream project.
+
+
+===============================================================================
+PART 2 — YOUR FIRST ACTIONS, IN ORDER
+===============================================================================
+
+Do NOT start editing files. Setup is an inspect-then-guide task.
+
+  1. Inspect the actual repository. Do not trust this file over the code.
+       - README.md
+       - backend/config.py       (presets, modes, model env vars)
+       - backend/providers.py    (which providers actually exist)
+       - backend/doctor.py       (what the doctor really checks)
+       - .env.example            (the supported configuration keys)
+     If anything below disagrees with the code, THE CODE WINS. Tell the user.
+
+  2. Read the current CLI help, which is the authoritative command list:
+       python -m backend.cli --help
+
+  3. Detect the user's OS and shell (Windows PowerShell vs macOS/Linux sh).
+     Every command you give them must match their actual shell.
+
+  4. Ask the user which AI access they already have. See PART 3. Do this BEFORE
+     giving any setup command — the answer changes everything that follows.
+
+  5. Guide provider setup using the real provider names and the real environment
+     variable names from the repository. See PART 4 and PART 5.
+
+  6. Run the doctor and interpret it for them. See PART 6.
+
+  7. Run the test suite (PART 7) if you changed anything, or if the user reports
+     something broken.
+
+  8. Help them run their first review on the committed example plan. See PART 8.
+
+  9. Tell them where the output was saved. See PART 8.
+
+
+===============================================================================
+PART 3 — ASK THE USER WHAT THEY ALREADY HAVE
+===============================================================================
+
+Ask this explicitly, as a list, and wait for the answer:
+
+  "Which of these do you already have?
+     a) An OpenRouter API key
+     b) A ChatGPT subscription (Plus / Pro / Team)
+     c) An OpenAI API key (platform.openai.com, billed per token)
+     d) A Claude subscription (Pro / Max)
+     e) An Anthropic API key (console.anthropic.com, billed per token)
+     f) A Google / Gemini API key
+     g) Ollama installed locally, with a model pulled
+     h) None of the above yet"
+
+THE CRITICAL DISTINCTION — do not get this wrong:
+
+  A CONSUMER SUBSCRIPTION is not PROGRAMMATIC API ACCESS.
+
+  * ChatGPT Plus/Pro/Team does NOT include OpenAI API credit. The API is
+    billed separately at platform.openai.com.
+  * Claude Pro/Max does NOT include Anthropic API credit. The API is billed
+    separately at console.anthropic.com.
+  * A consumer subscription cannot be used by vibe-council at all. There is no
+    supported integration for it, and you must not invent one (no scraping, no
+    session cookies, no unofficial endpoints).
+
+Never tell a user that their existing chat subscription will work here. Say
+plainly that it will not, and show them the paths in PART 4 that will.
+
+THE SECOND CRITICAL FACT — vibe-council supports exactly TWO providers:
+
+  * openrouter  (default; remote; requires OPENROUTER_API_KEY)
+  * ollama      (local; requires a running local Ollama server; no API key)
+
+That is the complete list, from backend/providers.py (SUPPORTED_PROVIDERS).
+
+So: there is NO direct OpenAI provider, NO direct Anthropic provider, and NO
+direct Gemini provider. vibe-council does NOT read OPENAI_API_KEY,
+ANTHROPIC_API_KEY, or GEMINI_API_KEY. Those variables do nothing here.
+
+GPT, Claude, and Gemini models ARE used by the presets — but they are reached
+THROUGH OpenRouter as model IDs (e.g. "openai/gpt-5.1",
+"anthropic/claude-sonnet-4.5", "google/gemini-2.5-pro"). OpenRouter is the one
+account that pays for all of them. A bare OpenAI or Anthropic key cannot
+substitute for it.
+
+
+===============================================================================
+PART 4 — MAP THE USER'S ANSWER TO A REAL PATH
+===============================================================================
+
+  User has                        | What you should tell them
+  --------------------------------|--------------------------------------------
+  OpenRouter API key              | Ready. Configure OPENROUTER_API_KEY
+                                  | (PART 5). This is the recommended path.
+  --------------------------------|--------------------------------------------
+  ChatGPT subscription only       | Cannot be used. It is a consumer
+                                  | subscription, not API access. Offer two
+                                  | options: get an OpenRouter key (paid,
+                                  | per-token, unlocks all presets), or install
+                                  | Ollama (free, local, lower quality).
+  --------------------------------|--------------------------------------------
+  Claude subscription only        | Same as above. Cannot be used.
+  --------------------------------|--------------------------------------------
+  OpenAI API key only             | Not supported directly — vibe-council has no
+                                  | OpenAI provider and ignores OPENAI_API_KEY.
+                                  | They still need an OpenRouter key, or
+                                  | Ollama. Be honest that this is a real
+                                  | limitation, not a configuration mistake.
+  --------------------------------|--------------------------------------------
+  Anthropic API key only          | Same as above. Not supported directly.
+  --------------------------------|--------------------------------------------
+  Gemini / Google API key only    | Same as above. Not supported directly.
+  --------------------------------|--------------------------------------------
+  Ollama installed + model pulled | Works, free, fully local, no egress. Set
+                                  | VIBE_PROVIDER=ollama and VIBE_OLLAMA_MODEL
+                                  | (PART 5). Expect lower review quality than
+                                  | the balanced preset, and note that Ollama
+                                  | reports no dollar cost, so --max-cost
+                                  | cannot be enforced for Ollama runs.
+  --------------------------------|--------------------------------------------
+  Nothing yet                     | Two honest choices: OpenRouter
+                                  | (openrouter.ai, add a small amount of
+                                  | credit, best quality) or Ollama
+                                  | (ollama.com, free, local, weaker). Let them
+                                  | pick. Do not push the paid option.
+
+If the user has an OpenAI/Anthropic/Gemini key and is disappointed, do not
+paper over it. Say: "vibe-council currently only speaks OpenRouter or a local
+Ollama server. Your key is real, but this tool has no provider for it yet."
+
+
+===============================================================================
+PART 5 — API KEY SAFETY AND EXACT PLACEMENT
+===============================================================================
+
+--- 5a. SAFETY RULES YOU MUST FOLLOW -----------------------------------------
+
+Say this to the user, explicitly, before any key step:
+
+  "Do not send me the key. I only need to know whether it is configured."
+
+You must NEVER:
+  * ask the user to paste an API key into the chat;
+  * echo, print, log, or repeat a key value if you somehow see one;
+  * write a key into Python source, README.md, .env.example, a test, a commit
+    message, an issue, or a council review;
+  * commit .env or any file containing a real key;
+  * include a key in a file you send anywhere.
+
+If the user pastes a key anyway: tell them immediately to treat it as exposed
+and rotate it at the provider, do not repeat the value back, and continue using
+only the "is it configured?" check.
+
+In examples, use placeholders only, e.g.:
+    OPENROUTER_API_KEY=your_key_here
+Never write a realistic-looking secret, even as a fake.
+
+
+--- 5b. THE SUPPORTED CONFIGURATION MECHANISMS --------------------------------
+
+vibe-council reads configuration from TWO places, both real:
+
+  1. A local .env file in the repository root.
+     backend/config.py calls load_dotenv(), and python-dotenv is a declared
+     dependency — so .env is genuinely supported, not aspirational.
+     .env is already listed in .gitignore. Verify with:
+         git check-ignore -v .env
+
+  2. Ordinary process environment variables.
+     These win for the current shell and are the right choice for a quick test.
+
+There is no OS keychain integration, no `vibe config set` command, and no
+user-global config file for secrets. Do not tell the user otherwise.
+
+The full list of supported keys is .env.example. Read it rather than guessing.
+
+
+--- 5c. OPENROUTER (recommended) ---------------------------------------------
+
+Variable name:  OPENROUTER_API_KEY
+Where to get it: https://openrouter.ai/ — create a key, then add credit.
+                 A key with no credit will authenticate but fail on the first
+                 real model call with a 402.
+
+Persistent, both platforms (preferred — survives terminal restarts):
+
+    Windows PowerShell, from the repo root:
+        Copy-Item .env.example .env
+        # then open .env in an editor and set:
+        #     OPENROUTER_API_KEY=your_key_here
+
+    macOS / Linux, from the repo root:
+        cp .env.example .env
+        # then edit .env and set:
+        #     OPENROUTER_API_KEY=your_key_here
+
+Session-only (disappears when the terminal closes — good for a quick test):
+
+    Windows PowerShell:
+        $env:OPENROUTER_API_KEY = "your_key_here"
+
+    macOS / Linux:
+        export OPENROUTER_API_KEY="your_key_here"
+
+Tell the user explicitly which of the two they just did. The single most common
+confusion is setting a session variable, closing the terminal, and thinking
+setup broke.
+
+Verify it is visible WITHOUT printing it:
+
+    Windows PowerShell:
+        if ($env:OPENROUTER_API_KEY) { "set" } else { "not set" }
+
+    macOS / Linux:
+        [ -n "$OPENROUTER_API_KEY" ] && echo set || echo "not set"
+
+    Either platform, the real check:
+        python -m backend.cli doctor --offline
+
+To remove or replace it: edit or delete .env, or for a session variable use
+`$env:OPENROUTER_API_KEY = ""` (PowerShell) / `unset OPENROUTER_API_KEY`
+(POSIX). Then re-run the doctor.
+
+NOTE on persistent Windows variables: `setx` writes the value into the user
+registry and it will appear in any future process environment. .env in the repo
+is the better default here. Only use `setx` if the user explicitly wants a
+machine-wide variable and understands it is stored in plain text.
+
+
+--- 5d. OLLAMA (local, free, no key) ----------------------------------------
+
+Variables:
+  VIBE_PROVIDER=ollama          selects the local provider
+  VIBE_OLLAMA_MODEL=<model>     a model the user has actually pulled
+  OLLAMA_HOST=http://127.0.0.1:11434   optional; LOOPBACK ONLY
+
+Setup:
+  1. Install Ollama from https://ollama.com and start it.
+  2. Pull a model, e.g.:   ollama pull llama3.1
+  3. Configure (session-only shown; use .env for persistence):
+
+     Windows PowerShell:
+         $env:VIBE_PROVIDER = "ollama"
+         $env:VIBE_OLLAMA_MODEL = "llama3.1"
+
+     macOS / Linux:
+         export VIBE_PROVIDER=ollama
+         export VIBE_OLLAMA_MODEL=llama3.1
+
+  4. python -m backend.cli doctor
+
+Why VIBE_OLLAMA_MODEL matters: the presets carry OpenRouter-style IDs like
+"anthropic/claude-sonnet-4.5", which a local Ollama server does not recognize.
+VIBE_OLLAMA_MODEL maps every Ollama request onto one local model. Without it,
+runs will fail with a model-not-found style error.
+
+OLLAMA_HOST is validated to loopback hosts only (localhost, 127.0.0.1, ::1).
+A non-loopback value is refused by design; do not try to work around it.
+
+
+===============================================================================
+PART 6 — VERIFY WITH THE DOCTOR
+===============================================================================
+
+Two different, real commands. Do not confuse them:
+
+  python -m backend.cli doctor
+      PROVIDER diagnostics. Reports the selected provider, whether the key is
+      set (never its value), and — when online — reachability. It runs NO
+      inference and spends NO tokens: for OpenRouter it probes the model-LIST
+      endpoint (GET /models), not chat/completions.
+
+  python -m backend.cli doctor --offline
+      Config checks only, no network at all. Use this first.
+
+  python -m backend.cli project doctor
+      A different thing: read-only REPOSITORY readiness for agent onboarding
+      (docs present, no dangerous staged files, context health). No writes, no
+      model calls.
+
+Exit codes for `doctor`: 0 = all checks passed, 1 = a check failed,
+2 = unsupported provider.
+
+Interpreting it for the user:
+
+  "openrouter:key ... is not set"
+      No key in the environment or .env. Go back to PART 5c.
+  "openrouter:key ... is still the .env.example placeholder"
+      They copied .env.example but never edited it. The literal placeholder is
+      treated as unconfigured, on purpose.
+  "openrouter:reachability ... model-list endpoint check failed"
+      Key is present but the probe failed. HTTP 401 means the key is invalid or
+      revoked (rotate/replace it). A network error means DNS/proxy/offline.
+      Note: this endpoint does not prove they have CREDIT — a 402 on the first
+      real run does.
+  "ollama:reachability ... server not reachable"
+      Ollama is installed but not running, or on a different port.
+  "ollama:model-availability ... is not installed locally"
+      VIBE_OLLAMA_MODEL names a model they never pulled. Run `ollama pull`.
+
+The doctor never prints the key value. Keep it that way.
+
+
+===============================================================================
+PART 7 — TESTS
+===============================================================================
+
+Standard-library unittest, no network, no API key, no cost. Run from the repo
+root. Run these before you claim any change works.
+
+    Windows:
+        .venv\Scripts\python.exe -m unittest discover -s tests -t .
+    macOS / Linux:
+        .venv/bin/python -m unittest discover -s tests -t .
+
+If you installed with `uv sync`, `uv run python -m unittest discover -s tests -t .`
+also works.
+
+Never put a real API key into a test or a fixture. The suite must stay runnable
+by anyone with no credentials.
+
+
+===============================================================================
+PART 8 — THE FIRST REVIEW
+===============================================================================
+
+Install first (this is a uv project — https://docs.astral.sh/uv/):
+
+    uv sync
+
+Or a plain virtualenv (there is no requirements.txt; the deps are declared in
+pyproject.toml):
+
+    Windows PowerShell:
+        python -m venv .venv
+        .venv\Scripts\activate
+        pip install python-dotenv httpx pydantic
+    macOS / Linux:
+        python3 -m venv .venv
+        . .venv/bin/activate
+        pip install python-dotenv httpx pydantic
+
+IMPORTANT: if you installed via `uv sync` and have not activated .venv in this
+shell, prefix commands with `uv run`, or a bare `python -m backend.cli` will
+fail with ModuleNotFoundError.
+
+No-cost inspection commands (safe to run any time, spend nothing):
+
+    python -m backend.cli --version
+    python -m backend.cli doctor --offline
+    python -m backend.cli presets
+    python -m backend.cli models
+    python -m backend.cli status
+
+The first real review — use the committed example plan, and start CHEAP:
+
+    python -m backend.cli review --preset cheap --file examples/plans/feature-plan.md --usage
+
+Then the everyday quality gate, once cheap worked:
+
+    python -m backend.cli review --preset balanced --file examples/plans/feature-plan.md --usage
+
+Notes you must respect:
+  * --usage prints provider-reported tokens/cost. Always pass it so spending is
+    visible.
+  * Omit --yes the first time so the user sees the approval prompt and
+    understands that this spends real credit.
+  * --preset premium is BLOCKED unless --allow-premium is also passed. Never add
+    --allow-premium on your own initiative. Ask first, every time.
+  * `full` mode is multi-model and more expensive. Prefer `review` for plan and
+    diff critique — on cost grounds, not correctness.
+  * `extract` is the cheapest way to see the tool work — a single model, no
+    council.
+
+WHERE THE OUTPUT GOES:
+  * The review itself goes to STDOUT.
+  * Progress, saved-file paths, usage, and guard messages go to STDERR. This is
+    deliberate, so stdout stays pipeable.
+  * Saved artifacts land in the CURRENT project's .council/ directory:
+        .council/reviews/    saved reviews
+        .council/diffs/      raw git diff captures
+        .council/decisions/  local extracted decisions
+        .council/runs/       mini/full outputs
+        .council/stages/ and .council/usage/   with --save-stages
+  * .council/ is gitignored and must stay that way. It can contain prompts and
+    model output.
+  * The exact saved path is printed to stderr. Read it back to the user rather
+    than guessing.
+
+Optional: install the global `vibe` command so the user can run it from their
+own projects (artifacts then land in THEIR project's .council/):
+
+    Windows:      powershell -ExecutionPolicy Bypass -File scripts\install-vibe.ps1 --yes
+    macOS/Linux:  sh scripts/install-vibe.sh --yes
+
+After that, `vibe review ...` replaces `python -m backend.cli review ...`.
+Both installers support --dry-run. A PATH change needs a new terminal.
+
+
+===============================================================================
+PART 9 — TROUBLESHOOTING
+===============================================================================
+
+For each failure: say WHAT happened, WHY it likely happened, and WHAT TO DO.
+
+"vibe: command not found" / "not recognized"
+  WHY:  the global launcher was never installed, or PATH has not been reloaded.
+  DO:   run the installer (PART 8), then open a NEW terminal. Meanwhile use
+        `python -m backend.cli ...` from the repo root, which always works.
+
+"ModuleNotFoundError: No module named 'httpx'" (or dotenv/pydantic)
+  WHY:  the `python` on PATH is not the environment the deps were installed in.
+  DO:   `uv run python -m backend.cli ...`, or activate .venv, or call the
+        interpreter directly (.venv\Scripts\python.exe on Windows).
+
+"uv: command not found"
+  WHY:  uv is not installed. It is not required.
+  DO:   install it from https://docs.astral.sh/uv/, or use the venv + pip path
+        in PART 8.
+
+Python version mismatch
+  WHY:  the interpreter is older than the project targets.
+  DO:   check .python-version and the `requires-python` field in
+        pyproject.toml, then use a matching interpreter. `VIBE_PYTHON` is an
+        escape hatch for the launcher.
+
+Exit code 7 / "missing API key"
+  WHY:  a model command ran with no OPENROUTER_API_KEY.
+  DO:   PART 5c, then `doctor --offline`.
+
+HTTP 401 unauthorized
+  WHY:  the key is wrong, revoked, or has stray whitespace/quotes in .env.
+  DO:   re-copy the key at the provider, replace it, re-run the doctor. Do not
+        ask to see it.
+
+HTTP 402 / "insufficient credits"
+  WHY:  valid OpenRouter key, no balance. The doctor cannot catch this — it only
+        probes the model list.
+  DO:   add credit at openrouter.ai. Then retry with --preset cheap.
+
+HTTP 404 / "model not found"
+  WHY:  a preset model ID was deprecated or renamed on OpenRouter, or Ollama got
+        an OpenRouter-style ID because VIBE_OLLAMA_MODEL is unset.
+  DO:   for OpenRouter, verify the ID at https://openrouter.ai/models and
+        override the matching MODEL_* variable from .env.example. For Ollama,
+        set VIBE_OLLAMA_MODEL.
+
+HTTP 429 / rate limited
+  WHY:  provider throttling.
+  DO:   wait and retry, or use --preset cheap (fewer/smaller models).
+
+Ollama not running
+  WHY:  the server is not started.
+  DO:   start Ollama, confirm with `python -m backend.cli doctor`, which probes
+        GET /api/tags.
+
+Local model missing
+  WHY:  VIBE_OLLAMA_MODEL names a model that was never pulled.
+  DO:   `ollama pull <model>`, or point the variable at one the doctor lists.
+
+One model failed but the run continued
+  WHY:  by design — a partial council still synthesizes.
+  DO:   read the [model-error] line on stderr and TELL THE USER the review was
+        produced by fewer models than intended. Report it as partial. Never
+        present a degraded review as a full one.
+
+Review looks incomplete or truncated
+  WHY:  a model returned empty content, or the input was very large.
+  DO:   report it as incomplete. Retry with --preset cheap to isolate, and check
+        --usage for token counts. An empty ranking in `full` mode is tolerated
+        (it yields no ranking rather than crashing), so a thin `full` result
+        usually means a model returned nothing — say so.
+
+Blocked before any model call (exit code 4)
+  WHY:  the pre-run token guard: estimated input exceeded --max-tokens.
+  DO:   this is the guard working. Shrink the input or raise the limit
+        deliberately.
+
+Blocked as a duplicate/repeat run (exit code 5)
+  WHY:  the loop guard caught a repeated, concurrent, or too-frequent identical
+        run.
+  DO:   `--allow-repeat` for an intentional repeat, `--no-loop-guard` to disable
+        it. Do not disable it reflexively.
+
+Exit code 6 / cost cap exceeded
+  WHY:  provider-reported cost exceeded --max-cost. Stdout is preserved.
+  DO:   the run already happened; this is post-hoc. For hard pre-blocking use
+        --max-tokens.
+
+Exit code 3 / premium guard
+  WHY:  --preset premium without --allow-premium.
+  DO:   ASK THE USER before adding --allow-premium. Never add it silently.
+
+Output file not found
+  WHY:  looking in the repo instead of the calling project. The launcher sets
+        VIBE_CALLER_CWD so .council/ lands in the user's project.
+  DO:   read the [saved] path from stderr; `python -m backend.cli last` prints
+        the latest artifact; `status` shows the active workspace.
+
+Frontend/backend confusion
+  WHY:  frontend/ and backend/main.py + storage.py are the OLDER web-UI
+        subsystem. The CLI does not depend on them.
+  DO:   ignore them for setup. The product is the CLI. Do not start a server.
+
+
+===============================================================================
+PART 10 — DEVELOPMENT RULES FOR YOU
+===============================================================================
+
+  * Preserve the existing architecture. This is a setup task, not a refactor.
+  * Read CLAUDE.md in the repo root before changing code. It carries the
+    project's own agent rules and its current known issues.
+  * Run the tests (PART 7) before claiming anything works. "It should work" is
+    not a result.
+  * Report provider failures honestly, including partial councils and truncated
+    reviews. Never claim an external call succeeded if you did not run it.
+  * Never expose an API key in logs, output, tests, or commits.
+  * Never commit .env, .council/, data/, or raw council output.
+  * Do not silently increase review cost. Cheap for smoke tests, balanced for
+    real work. Ask before `full`; ask before `premium` (which also needs
+    --allow-premium).
+  * Do not commit, push, merge, force-push, or rewrite history unless the user
+    explicitly asks.
+  * Do not add a LICENSE file or change attribution/provenance wording.
+    Licensing is deliberately unresolved.
+  * Do not add runtime dependencies without a reason. Tests are stdlib-only.
+  * Keep stdout machine-readable; diagnostics go to stderr.
+  * vibe-council is independent. Do not import another project's architecture
+    into it.
+  * Do NOT add commercialization: no pricing, paid tiers, subscriptions, hosted
+    SaaS, credit resale, or sales funnels. Out of scope by decision.
+  * `vibe` is the real CLI. `/council` is NOT a real command.
+
+
+===============================================================================
+WHEN SETUP WORKS — HAND OFF
+===============================================================================
+
+Confirm all of these with the user, then stop:
+
+  [ ] `python -m backend.cli doctor` exits 0
+  [ ] the test suite passes
+  [ ] one `review --preset cheap` run completed
+  [ ] they know the saved artifact path under .council/
+  [ ] they know cheap vs balanced vs premium, and that premium needs a flag
+  [ ] they know .env and .council/ must never be committed
+
+Then point them at:
+  README.md                    the human quickstart and full reference
+  docs/PROVIDERS.md            provider matrix and exact variable names
+  docs/agent-quickstart.md     how to USE vibe-council as a reviewer, day to day
+  CLAUDE.md                    the project's own agent rules and known issues
+
+===============================================================================

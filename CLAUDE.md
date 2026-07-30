@@ -62,31 +62,54 @@ in the caller's project.
 
 - **Never commit** `.council/`, `data/`, `.env`, `.venv/`, raw council outputs, or any API
   key/secret. Only `.env.example` is tracked. The API key is never printed.
-- **Stay in scope.** Do not start provider-abstraction, app/TUI/web, MCP, persona/advisor, or
-  community work unless a task explicitly scopes it.
+- **Stay in scope.** Do not *expand* the provider, app/TUI/web, MCP, persona/advisor, or
+  community surfaces unless a task explicitly scopes it. (Provider abstraction and the
+  read-only MCP surface already exist — the rule is "don't grow them uninvited", not "don't
+  start them".)
 - **Preserve attribution/provenance** to `karpathy/llm-council`. Do not add or change a
   `LICENSE`, and do not alter legal/attribution wording, unless a task explicitly asks.
 - **No history rewrite, no force-push, no merge** unless explicitly requested.
 - Default council preset for real runs is `balanced`; do not use `premium`/`full` unless
-  asked (premium needs `--allow-premium`; see known issues for `full`).
+  asked (premium needs `--allow-premium`; `full` is simply slower/more expensive).
 
 ## Known issues
 
-- **`full` mode has a None-content ranking-parser fragility:** if a council model returns
-  empty content, `parse_ranking_from_text` (in `backend/council.py`) can raise. Prefer
-  `review` for plan/diff critique until this is fixed.
 - **Upstream / license / provenance cleanup is in progress.** Several files still descend
   from the unlicensed upstream; see `docs/plans/clean-repo-migration-manifest.md` and
   `docs/plans/rehome-repo-identity-strategy.md`. Licensing is unresolved — do not add a
   `LICENSE` yet.
+- **Stale agent-facing wording is a recurring defect class.** `vibe project doctor` still
+  reports preferences as "not applied to any behavior" (`backend/cli.py` ~859 and
+  `backend/preferences.py` ~267), which v0.9.0 made untrue — see the preference note below.
 
-## Current roadmap
+> The old "`full` mode None-content ranking fragility" issue is **fixed** (PR #23):
+> `parse_ranking_from_text` now returns `[]` for `None`/empty/unparsable input instead of
+> raising. `review` is still the right default for plan/diff critique on cost grounds, not
+> because `full` is broken.
 
-- **v0.2:** provider abstraction + Ollama/local provider (break the single-provider lock-in).
-  See `docs/plans/v0.2-provider-abstraction.md`.
-- **Later (not now):** `vibe doctor`, experimental MCP, personas/advisors, local app/TUI, and
-  community/gallery features — deferred behind v0.2 and explicit demand. Hosted SaaS / credit
-  wallet is out of scope (see `docs/plans/hosted-service-strategy.md`).
+## Current state & direction
+
+- **Released: v0.9.1** (`pyproject.toml` is the source of truth). This is a mature `0.x`
+  CLI, not an early prototype — v0.2's provider abstraction, `vibe doctor`, the read-only
+  MCP surface, the Workbench, decision memory, and the context pack have **all shipped**.
+  Don't plan work as if these are missing.
+- **Preferences are partly applied (v0.9.0).** `docs/context/project/PREFERENCES.md`'s
+  validated block is read by `review`/`diff` only, via the clamped, fail-closed
+  `effective_suggestions()` reader in `backend/preferences.py`. It is **advisory and
+  tighten-only**: it may raise the review preset floor or advise `--usage`, always announced
+  on stderr; it can never lower a preset, never select `premium`, and never grant authority.
+  `--preset` and `--no-preferences` override it. `PROFILE.md`/`AGENT-ROLES.md` are still
+  presence-checked only — nothing parses them for behavior. Guards, executor, trust boundary,
+  and the council prompt/ranking/synthesis paths stay preference-blind.
+- **Current focus: onboarding.** Making the repo installable and understandable by another
+  person or coding agent without the maintainer explaining it — see `AGENT_START_HERE.txt`,
+  `docs/PROVIDERS.md`, and the README first-run path.
+- **Persona / reviewer-role behavior is deferred**, per the council-backed v0.10.x surface
+  decision gate in `docs/context/project/ROADMAP.md`. The maintainer has since named
+  personalities as the next product task; that conflict is unresolved and must be settled as
+  an explicit decision before any persona work starts.
+- **Out of scope:** hosted SaaS, credit wallet, pricing, subscriptions, and any other
+  commercialization (see `docs/plans/hosted-service-strategy.md`).
 
 ## Conventions
 

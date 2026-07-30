@@ -69,10 +69,28 @@ class TestInitAgentReportBuilder(unittest.TestCase):
             self.assertIn("no-stage", text)
             self.assertIn("trust", text)
 
-    def test_report_states_preferences_are_advice_only(self):
+    def test_report_states_profile_and_roles_are_advice_only(self):
+        """PROFILE.md / AGENT-ROLES.md really are parsed by nothing (presence only)."""
         with tempfile.TemporaryDirectory() as t:
             text = self._report(Path(t)).lower()
             self.assertIn("documentation/advice only", text)
+            self.assertIn("profile.md", text)
+            self.assertIn("agent-roles.md", text)
+
+    def test_report_states_preferences_are_read_and_tighten_only(self):
+        """PREFERENCES.md *is* consumed by review/diff since v0.9.0 — the report must not
+        claim otherwise (the stale 'no command reads or enforces them' wording)."""
+        with tempfile.TemporaryDirectory() as t:
+            text = self._report(Path(t)).lower()
+            self.assertNotIn("no command reads or enforces", text)
+            self.assertIn("preferences.md is read", text)
+            # scoped to review/diff, and tighten-only in both directions it can be wrong
+            self.assertIn("review", text)
+            self.assertIn("never lower a preset", text)
+            self.assertIn("never select premium", text)
+            # overridable, and unsupported fields ignored
+            self.assertIn("--no-preferences", text)
+            self.assertIn("fail-closed", text)
 
     def test_would_create_when_file_absent(self):
         with tempfile.TemporaryDirectory() as t:
